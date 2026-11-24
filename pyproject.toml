@@ -1,0 +1,34 @@
+[project]
+name = "fibble"
+version = "0.1.0"
+description = "Lie-tolerant search agents for Fibble (Wordle with one lie per feedback row)"
+readme = "README.md"
+authors = [
+    { name = "gurman", email = "gurmanmundi10@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "tqdm>=4.70.1",
+]
+
+[project.scripts]
+fibble = "fibble:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
