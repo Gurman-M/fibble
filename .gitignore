@@ -16,6 +16,9 @@ wheels/
 # Rebuilt locally (pattern matrix ~30 MB)
 cache/
 
+# Game traces: large, regenerated with `fibble run --traces`
+results/traces/
+
 # My files
 PLAN.md
 fibble_proposal.tex

@@ -10,17 +10,9 @@ from fibble.matrix import (
     words_to_codes,
 )
 from fibble.patterns import ALL_GREEN, pat
-from fibble.words import build_word_lists, load_words
+from fibble.words import build_word_lists
 
-
-@pytest.fixture(scope="module")
-def words():
-    return load_words()
-
-
-@pytest.fixture(scope="module")
-def full_matrix(words):
-    return compute_patterns(words.guesses, words.answers)
+# `words` and `full_matrix` fixtures are in conftest.py.
 
 
 def test_words_to_codes():

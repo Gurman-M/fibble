@@ -12,6 +12,9 @@ two against each other.
 from __future__ import annotations
 
 from collections import Counter
+from typing import NamedTuple
+
+import numpy as np
 
 GREY, YELLOW, GREEN = 0, 1, 2
 NUM_TILES = 5
@@ -99,3 +102,51 @@ def parse(text: str) -> int:
         return encode([_PARSE[ch] for ch in chars])
     except KeyError as e:
         raise ValueError(f"unrecognised feedback character {e.args[0]!r} in {text!r}") from None
+
+
+# ---------------------------------------------------------------------------
+# Lies: Fibble changes exactly one tile of the true row to a different colour.
+# ---------------------------------------------------------------------------
+
+LIES_PER_ROW = NUM_TILES * 2  # 5 tiles x 2 wrong colours = 10
+
+
+class Lie(NamedTuple):
+    """One possible lie: the ``tile`` (0-based) has been changed to ``colour``, resulting in ``row``."""
+
+    tile: int
+    colour: int
+    row: int
+
+
+def lies(true_row: int) -> tuple[Lie, ...]:
+    """All 10 rows the liar can show for ``true_row``, in a fixed order.
+
+    The order is tile 0 to 4, then the two wrong colours in ascending order. The
+    adversarial liar breaks ties by taking the first lie in this order, which
+    keeps it deterministic.
+    """
+    colours = list(decode(true_row))
+    out = []
+    for tile in range(NUM_TILES):
+        for colour in (GREY, YELLOW, GREEN):
+            if colour != colours[tile]:
+                shown_row = colours.copy()
+                shown_row[tile] = colour  # create the lie row
+                out.append(Lie(tile, colour, encode(shown_row)))
+    return tuple(out)
+
+
+def _hamming_table() -> np.ndarray:
+    # (243, 5) array that stores the colour for each tile of a pattern code c
+    digits = np.array([decode(c) for c in range(NUM_PATTERNS)], dtype=np.uint8)
+    # Cell [r, s, k] = True if rows r and s have different colours at tile k
+    # The final result is (243, 243): the number of different tiles for each pair
+    return (digits[:, None, :] != digits[None, :, :]).sum(axis=2).astype(np.uint8)
+
+
+# HAMMING[r, s] is the number of tiles where rows r and s differ (0-5). Fibble keeps
+# answer a after seeing row o only if HAMMING[pat(g, a), o] == 1.
+HAMMING: np.ndarray = _hamming_table()
+# Prevent the table from being overwritten elsewhere
+HAMMING.flags.writeable = False
