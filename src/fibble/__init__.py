@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from fibble!")
+"""Lie-tolerant search agents for Fibble (Wordle with one lie per feedback row)."""
