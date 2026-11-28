@@ -20,8 +20,10 @@ class RandomPick:
 
     name = "s1"
 
-    def __init__(self, matrix: np.ndarray | None = None):
-        pass  # needs no precomputation; takes the matrix so every strategy is built the same way
+    def __init__(self, matrix: np.ndarray | None = None, *, use_cache: bool = True):
+        # Needs no precomputation and has nothing to cache. It takes the same
+        # arguments as every other strategy, so all of them are built the same way.
+        pass
 
     def choose(self, view: AgentView) -> int:
         return int(view.rng.choice(view.belief.candidates))

@@ -48,6 +48,7 @@ def _run(args: argparse.Namespace) -> None:
         args.env,
         seeds,
         answers,
+        strategy_kwargs={"use_cache": not args.no_cache},
         words=words,
         max_guesses=args.max_guesses,
         workers=args.workers,
@@ -69,9 +70,15 @@ def _run(args: argparse.Namespace) -> None:
         f"won {len(wins)}/{len(records)} ({100 * len(wins) / len(records):.2f}%), "
         f"mean guesses when won {mean:.3f}, {elapsed:.1f}s"
     )
+    caveats = []
     if args.workers > 1:
+        caveats.append(f"a {args.workers}-worker run")
+    if not args.no_cache:
+        caveats.append("cached moves")
+    if caveats:
         print(
-            f"Note: move times come from a {args.workers}-worker run; use --workers 1 to report them."
+            f"Note: move times include {' and '.join(caveats)}; "
+            "use --workers 1 --no-cache to report them."
         )
 
 
@@ -142,6 +149,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", type=Path, default=None, help="default: results/<strategy>_<env>.csv")
     p.add_argument("--traces", action="store_true", help="also write results/traces/*.jsonl")
     p.add_argument("--workers", type=_positive, default=1, help="processes to use (default 1)")
+    p.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="recompute every move (for timing runs; results are identical)",
+    )
     p.set_defaults(func=_run)
 
     p = sub.add_parser("trace", help="play one game and print it turn by turn")

@@ -5,11 +5,12 @@ from __future__ import annotations
 import numpy as np
 
 from fibble.strategies.base import Strategy
+from fibble.strategies.entropy import MaxEntropy
+from fibble.strategies.expected_size import ExpectedSize
 from fibble.strategies.random_pick import RandomPick
 
-# Add new strategy classes here. Each class's own ``name`` attribute is its
-# registry key, so the CLI name and the name written to CSVs can't drift apart.
-_CLASSES: tuple[type, ...] = (RandomPick,)
+# All strategy classes stored here.
+_CLASSES: tuple[type, ...] = (RandomPick, MaxEntropy, ExpectedSize)
 
 STRATEGIES: dict[str, type] = {cls.name: cls for cls in _CLASSES}
 

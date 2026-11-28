@@ -150,3 +150,8 @@ def _hamming_table() -> np.ndarray:
 HAMMING: np.ndarray = _hamming_table()
 # Prevent the table from being overwritten elsewhere
 HAMMING.flags.writeable = False
+
+# ONE_LIE[t, o] = P(shown row o | true row t) under the random liar: 1/10 if o is
+# one of the 10 possible lie rows of t, else 0. Each row sums to 1.
+ONE_LIE: np.ndarray = (HAMMING == 1).astype(np.float64) / LIES_PER_ROW
+ONE_LIE.flags.writeable = False

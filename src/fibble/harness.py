@@ -8,9 +8,17 @@ Games are independent and seeded per (seed, answer), so splitting them across
 worker processes gives the same results as running them in one process; only
 the timings differ.
 
-Timing caveat: parallel workers compete for CPU cores, caches and memory
-bandwidth, so each move takes longer than it would alone. Report move-time
-numbers from ``workers=1`` runs. If a time comes from a parallel run, say so.
+Timing caveats, both affecting ``mean_move_time_s``:
+
+* Parallel workers compete for CPU cores, caches and memory bandwidth, so each
+  move takes longer than it would alone.
+* Greedy strategies cache moves by history. With the cache on, repeated moves
+  (above all the opening) cost almost nothing, so mean move times underestimate
+  the real cost of computing a move, and they change with the worker count.
+
+For move-time numbers in the report, run with ``workers=1`` and
+``strategy_kwargs={"use_cache": False}`` (CLI: ``--workers 1 --no-cache``).
+The guesses and outcomes are identical either way.
 """
 
 from __future__ import annotations
