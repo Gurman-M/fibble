@@ -1,0 +1,32 @@
+{
+ "fibble-k20-exact": {
+  "guess": 1777,
+  "h": "c11a78cf26ad",
+  "k": 20,
+  "lying": true,
+  "matrix": "12972x2315-60adb4b7",
+  "pool": null,
+  "seconds": 750.65,
+  "word": "slate"
+ },
+ "fibble-k20-p100": {
+  "guess": 1777,
+  "h": "c11a78cf26ad",
+  "k": 20,
+  "lying": true,
+  "matrix": "12972x2315-60adb4b7",
+  "pool": 100,
+  "seconds": 8.11,
+  "word": "slate"
+ },
+ "wordle-k20-p100": {
+  "guess": 1777,
+  "h": "21884bea9f21",
+  "k": 20,
+  "lying": false,
+  "matrix": "12972x2315-60adb4b7",
+  "pool": 100,
+  "seconds": 0.82,
+  "word": "slate"
+ }
+}

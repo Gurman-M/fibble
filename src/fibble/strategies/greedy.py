@@ -44,6 +44,11 @@ class GreedyStrategy:
         self.use_cache = use_cache
         self._cache: dict[tuple, int] = {}
 
+    @property
+    def matrix(self) -> np.ndarray:
+        """The pattern matrix this strategy was built for."""
+        return self._matrix
+
     def score(self, stats: GuessStats) -> np.ndarray:
         raise NotImplementedError
 

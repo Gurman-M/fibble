@@ -5,8 +5,10 @@ Commands so far:
 * ``build-cache``: precompute the pattern matrix.
 * ``run``: batch-play a strategy and write results to a CSV (plus optional traces).
 * ``trace``: play one game and print it turn by turn.
+* ``fit-h``: fit S4's leaf heuristic h(|B|) from held-out S2 games.
+* ``s4-opening``: precompute and save S4's opening move for a mode.
 
-``fit-h``, ``analyze`` and ``play`` will be added in later tasks.
+``analyze`` and ``play`` will be added in later tasks.
 """
 
 from __future__ import annotations
@@ -17,10 +19,20 @@ import sys
 import time
 from pathlib import Path
 
-from fibble.env import MODES, play_game
-from fibble.harness import RESULTS_DIR, default_seeds, run_batch, write_csv, write_traces
+from fibble import openings
+from fibble.env import MAX_GUESSES, MODES, play_game
+from fibble.harness import (
+    EVAL_SEEDS,
+    RESULTS_DIR,
+    default_seeds,
+    run_batch,
+    write_csv,
+    write_traces,
+)
+from fibble.heuristic import FIT_SEEDS, fit_from_records, heuristic_path
 from fibble.matrix import CACHE_DIR, build_pattern_matrix, cache_path, load_pattern_matrix
 from fibble.strategies import STRATEGIES, make_strategy
+from fibble.strategies.beam import BeamExpectimax
 from fibble.words import load_words
 
 
@@ -40,7 +52,6 @@ def _run(args: argparse.Namespace) -> None:
     words = load_words()
     seeds = args.seeds if args.seeds is not None else default_seeds(args.env)
     answers = range(min(args.limit, words.num_answers)) if args.limit is not None else None
-    out = args.out or RESULTS_DIR / f"{args.strategy}_{args.env}.csv"
 
     t0 = time.perf_counter()
     records = run_batch(
@@ -48,7 +59,7 @@ def _run(args: argparse.Namespace) -> None:
         args.env,
         seeds,
         answers,
-        strategy_kwargs={"use_cache": not args.no_cache},
+        strategy_kwargs={"use_cache": not args.no_cache, **_strategy_options(args)},
         words=words,
         max_guesses=args.max_guesses,
         workers=args.workers,
@@ -56,6 +67,7 @@ def _run(args: argparse.Namespace) -> None:
     )
     elapsed = time.perf_counter() - t0
 
+    out = args.out or _default_out(records[0].strategy, args)
     write_csv(records, out, words)
     print(f"Wrote {len(records)} games to {out}")
     if args.traces:
@@ -66,7 +78,7 @@ def _run(args: argparse.Namespace) -> None:
     wins = [r for r in records if r.won]
     mean = sum(r.num_guesses for r in wins) / len(wins) if wins else float("nan")
     print(
-        f"{args.strategy} vs {args.env}, seeds {seeds}: "
+        f"{records[0].strategy} vs {args.env}, seeds {seeds}: "
         f"won {len(wins)}/{len(records)} ({100 * len(wins) / len(records):.2f}%), "
         f"mean guesses when won {mean:.3f}, {elapsed:.1f}s"
     )
@@ -107,11 +119,80 @@ def _trace(args: argparse.Namespace) -> None:
     if word not in words.answers:
         sys.exit(f"{args.answer!r} is not in the answer list")
     matrix = load_pattern_matrix(words)
-    strategy = make_strategy(args.strategy, matrix)
+    strategy = make_strategy(args.strategy, matrix, **_strategy_options(args))
     record = play_game(
         strategy, matrix, words.index_of(word), args.env, args.seed, args.max_guesses
     )
     print(record.format(words))
+
+
+def _default_out(strategy_name: str, args: argparse.Namespace) -> Path:
+    """results/<strategy>_<env>[_settings].csv
+
+    The strategy's own name carries its options (e.g. "s4-k5-p100"). Run settings
+    that differ from the defaults are added too, so a quick test run such as
+    ``--limit 10`` can never replace the full results file.
+    """
+    parts = [strategy_name, args.env]
+    if args.seeds is not None and list(args.seeds) != default_seeds(args.env):
+        parts.append("seeds" + "-".join(map(str, args.seeds)))
+    if args.limit is not None:
+        parts.append(f"limit{args.limit}")
+    if args.max_guesses is not None and args.max_guesses != MAX_GUESSES[args.env]:
+        parts.append(f"max{args.max_guesses}")
+    return RESULTS_DIR / ("_".join(parts) + ".csv")
+
+
+def _strategy_options(args: argparse.Namespace) -> dict:
+    """Strategy-specific constructor options from the command line (S4 only so far)."""
+    opts: dict = {}
+    if getattr(args, "beam", None) is not None:
+        opts["k"] = args.beam
+    if getattr(args, "pool", None) is not None:
+        opts["pool"] = None if args.pool == "exact" else args.pool
+    return opts
+
+
+def _pool_arg(text: str) -> int | str:
+    """argparse type for --pool: a non-negative integer, or 'exact'."""
+    if text.lower() == "exact":
+        return "exact"
+    return _non_negative(text)
+
+
+def _s4_opening(args: argparse.Namespace) -> None:
+    words = load_words()
+    matrix = load_pattern_matrix(words)
+    strategy = BeamExpectimax(matrix, **_strategy_options(args))
+    lying = args.env == "random"
+    print(f"Computing the {strategy.name} opening for {'Fibble' if lying else 'Wordle'}...")
+    entry = openings.compute_and_save(strategy, lying, words)
+    print(
+        f"{entry['word']} in {entry['seconds']}s -> {strategy.opening_book} "
+        f"(key {openings.entry_key(lying, strategy.k, strategy.pool)})"
+    )
+
+
+def _fit_h(args: argparse.Namespace) -> None:
+    words = load_words()
+    lying = args.env == "random"
+    seeds = args.seeds if args.seeds is not None else (list(FIT_SEEDS) if lying else [0])
+    if lying and set(seeds) & set(EVAL_SEEDS):
+        sys.exit(
+            f"fit-h: seeds {sorted(set(seeds) & set(EVAL_SEEDS))} are evaluation seeds; "
+            f"fit h on held-out seeds such as {list(FIT_SEEDS)}"
+        )
+    t0 = time.perf_counter()
+    records = run_batch("s2", args.env, seeds, words=words, workers=args.workers, progress=True)
+    h = fit_from_records(records, strategy="s2", env=args.env, seeds=seeds)
+    out = args.out or heuristic_path(lying)
+    h.save(out)
+    print(
+        f"Fitted h from {len(records)} S2 games ({h.meta['samples']} turns, "
+        f"{h.meta['losses']} losses) in {time.perf_counter() - t0:.1f}s -> {out}"
+    )
+    for n in (1, 2, 3, 5, 10, 20, 50, 100, 300, 1000, words.num_answers):
+        print(f"  h({n}) = {h(n):.3f}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -134,6 +215,16 @@ def main(argv: list[str] | None = None) -> None:
             type=_positive,
             default=None,
             help="default: 6 for wordle, 8 for fibble",
+        )
+        add_s4_args(p)
+
+    def add_s4_args(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--beam", type=_positive, default=None, help="S4 only: beam width k")
+        p.add_argument(
+            "--pool",
+            type=_pool_arg,
+            default=None,
+            help="S4 only: follow-up search pool size, or 'exact' (default 100)",
         )
 
     p = sub.add_parser("run", help="play a strategy against every answer and write a CSV")
@@ -162,7 +253,38 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--seed", type=_non_negative, default=0)
     p.set_defaults(func=_trace)
 
+    p = sub.add_parser("fit-h", help="fit S4's heuristic h(|B|) from held-out S2 games")
+    p.add_argument(
+        "--env",
+        required=True,
+        choices=("random", "wordle"),
+        help="random: the Fibble h (also used against the adversarial liar)",
+    )
+    p.add_argument(
+        "--seeds",
+        type=_non_negative,
+        nargs="+",
+        default=None,
+        help=f"default: {list(FIT_SEEDS)} for random (never 0-4), 0 for wordle",
+    )
+    p.add_argument("--workers", type=_positive, default=1)
+    p.add_argument("--out", type=Path, default=None, help="default: data/h_<fibble|wordle>.json")
+    p.set_defaults(func=_fit_h)
+
+    p = sub.add_parser("s4-opening", help="precompute and save S4's opening move")
+    p.add_argument(
+        "--env",
+        required=True,
+        choices=("random", "wordle"),
+        help="random: the Fibble opening (also used against the adversarial liar)",
+    )
+    add_s4_args(p)
+    p.set_defaults(func=_s4_opening, strategy="s4")
+
     args = parser.parse_args(argv)
+    for flag in ("beam", "pool"):
+        if getattr(args, flag, None) is not None and getattr(args, "strategy", None) != "s4":
+            parser.error(f"--{flag} only applies to --strategy s4")
     args.func(args)
 
 

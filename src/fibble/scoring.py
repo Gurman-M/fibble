@@ -57,15 +57,21 @@ _ONE_TILE.flags.writeable = False
 _CHUNK_CELLS = 4_000_000
 
 
-def pattern_histogram(matrix: np.ndarray, candidates: np.ndarray) -> np.ndarray:
+def pattern_histogram(
+    matrix: np.ndarray, candidates: np.ndarray, guesses: np.ndarray | None = None
+) -> np.ndarray:
     """``hist[g, t]`` for every guess g: candidates a != g with ``pat(g, a) == t``.
 
-    Returns a (num_guesses, 243) int32 array. Each guess row sums to
-    |B| - [g in B]. It uses one ``bincount`` per chunk of guesses rather than
-    a Python loop.
+    Returns a (num_guesses, 243) int32 array, or (len(guesses), 243) when
+    ``guesses`` (sorted guess indices) restricts the rows. Each guess row sums
+    to |B| - [g in B]. It uses one ``bincount`` per chunk of guesses rather
+    than a Python loop.
     """
-    num_guesses = matrix.shape[0]
-    sub = matrix[:, candidates]  # (num_guesses, |B|) true rows, gets rid of answers not in B
+    if guesses is None:
+        sub = matrix[:, candidates]  # (num_guesses, |B|) true rows of the candidates
+    else:
+        sub = matrix[np.ix_(guesses, candidates)]
+    num_guesses = len(sub)
     hist = np.empty((num_guesses, NUM_PATTERNS), dtype=np.int32)
     # Size chunks by |B|, so each bincount handles about _CHUNK_CELLS (guess, answer)
     # pairs. A small B then needs only one or two chunks.
@@ -78,22 +84,34 @@ def pattern_histogram(matrix: np.ndarray, candidates: np.ndarray) -> np.ndarray:
             n, NUM_PATTERNS
         )
     # Guessing a candidate is a win, not an all-green row. Answer i is guess i.
-    hist[candidates, ALL_GREEN] -= 1
+    if guesses is None:
+        hist[candidates, ALL_GREEN] -= 1
+    else:
+        hist[np.isin(guesses, candidates), ALL_GREEN] -= 1
     return hist
 
 
 @dataclass(frozen=True)
 class GuessStats:
-    """Outcome counts for every guess, for one belief."""
+    """Outcome counts for every guess (or for a subset of guesses), for one belief.
+
+    Row i of every array is guess i, or ``guesses[i]`` when the stats were built
+    for a subset. Use ``guess_index(i)`` to turn a row position into a guess index.
+    """
 
     counts: np.ndarray
-    """(num_guesses, 243) int32: |B'| after each shown row."""
+    """(rows, 243) int32: |B'| after each shown row."""
     in_b: np.ndarray
-    """(num_guesses,) bool: True/False whether guessing g can win right now."""
+    """(rows,) bool: True/False whether guessing g can win right now."""
     size: int
     """|B|."""
     lies_per_row: int
     """k: 10 in Fibble, 1 in Wordle. Each candidate puts k units into ``counts``."""
+    guesses: np.ndarray | None = None
+    """Sorted guess indices of the rows, or None for all guesses."""
+
+    def guess_index(self, row: int) -> int:
+        return int(row if self.guesses is None else self.guesses[row])
 
     @property
     def total(self) -> int:
@@ -109,18 +127,29 @@ class GuessStats:
         return self.in_b / self.size
 
 
-def guess_stats(belief: Belief) -> GuessStats:
-    hist = pattern_histogram(belief.matrix, belief.candidates)
+def guess_stats(belief: Belief, guesses: np.ndarray | None = None) -> GuessStats:
+    """Outcome counts for all guesses, or only for ``guesses`` (sorted, unique indices).
+
+    Restricting to a sorted subset keeps the tie-breaks of ``top_k`` and
+    ``pick_best`` the same, because row order is still guess-index order.
+    Convert their results with ``stats.guess_index``.
+    """
+    if guesses is not None and len(guesses) > 1 and not (np.diff(guesses) > 0).all():
+        raise ValueError("guesses must be sorted and unique")
+    hist = pattern_histogram(belief.matrix, belief.candidates, guesses)
     if belief.lying:
         counts = (hist.astype(np.float32) @ _ONE_TILE).astype(np.int32)
         k = LIES_PER_ROW
     else:
         counts = hist
         k = 1
-    in_b = np.zeros(belief.matrix.shape[0], dtype=bool)
-    # Boolean mask that makes every guess i that matches some answer i in B as True
-    in_b[belief.candidates] = True
-    return GuessStats(counts, in_b, len(belief), k)
+    if guesses is None:
+        in_b = np.zeros(belief.matrix.shape[0], dtype=bool)
+        # Boolean mask that makes every guess i that matches some answer i in B as True
+        in_b[belief.candidates] = True
+    else:
+        in_b = np.isin(guesses, belief.candidates)
+    return GuessStats(counts, in_b, len(belief), k, guesses)
 
 
 def _xlog2x(x: np.ndarray) -> np.ndarray:

@@ -229,4 +229,7 @@ def test_registry_keys_match_strategy_names(full_matrix):
     assert len(STRATEGIES) == len(_CLASSES)
     for key, cls in STRATEGIES.items():
         assert cls.name == key
-        assert make_strategy(key, full_matrix).name == key
+        # An instance may add its options to the name (S4: "s4-p100"), but it
+        # must start with the registry key so results stay traceable.
+        name = make_strategy(key, full_matrix).name
+        assert name == key or name.startswith(key + "-")

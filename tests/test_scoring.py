@@ -17,6 +17,14 @@ from fibble.scoring import (
     worst_case_size,
 )
 from fibble.strategies import make_strategy
+from fibble.strategies.greedy import GreedyStrategy
+
+
+def _greedy(name, matrix, **kwargs) -> GreedyStrategy:
+    """make_strategy, narrowed to GreedyStrategy so tests can inspect its cache."""
+    strat = make_strategy(name, matrix, **kwargs)
+    assert isinstance(strat, GreedyStrategy)
+    return strat
 
 
 @pytest.fixture(scope="module", params=[True, False], ids=["fibble", "wordle"])
@@ -232,9 +240,21 @@ def test_greedy_picks_the_last_candidate(full_matrix, name):
     assert strat.choose(AgentView(b, (Step(0, 0),), 3, np.random.default_rng())) == 42
 
 
+@pytest.mark.parametrize("name", ["s2", "s3", "s4"])
+def test_guesses_a_candidate_when_two_remain(full_matrix, words, name):
+    # B = {P, Q}. Guessing a candidate needs 1.5 guesses on average; a word that
+    # always separates them needs 2.0. Every strategy must guess a candidate.
+    # For S4 this checks the whole decision, not only the E2 shortcut.
+    p, q = words.index_of("crane"), words.index_of("crate")
+    for lying in (True, False):
+        b = Belief(full_matrix, np.array(sorted([p, q])), lying)
+        strat = make_strategy(name, full_matrix)
+        assert strat.choose(AgentView(b, (Step(0, 0),), 3, np.random.default_rng())) in (p, q)
+
+
 @pytest.mark.parametrize("name", ["s2", "s3"])
 def test_greedy_memoizes_by_history(full_matrix, words, name):
-    strat = make_strategy(name, full_matrix)
+    strat = _greedy(name, full_matrix)
     a = words.index_of("crane")
     r1 = play_game(strat, full_matrix, a, "random", seed=0)
     cached = len(strat._cache)
@@ -252,7 +272,7 @@ def test_greedy_memoizes_by_history(full_matrix, words, name):
 @pytest.mark.parametrize("name", ["s2", "s3"])
 def test_cache_off_gives_the_same_guesses(full_matrix, words, name):
     cached = make_strategy(name, full_matrix)
-    uncached = make_strategy(name, full_matrix, use_cache=False)
+    uncached = _greedy(name, full_matrix, use_cache=False)
     a = words.index_of("crane")
     r1 = play_game(cached, full_matrix, a, "random", seed=1)
     r2 = play_game(uncached, full_matrix, a, "random", seed=1)
@@ -269,7 +289,7 @@ def test_greedy_rejects_a_different_matrix(full_matrix):
 
 
 def test_memo_separates_wordle_and_fibble(full_matrix):
-    strat = make_strategy("s2", full_matrix)
+    strat = _greedy("s2", full_matrix)
     rng = np.random.default_rng()
     g_fib = strat.choose(AgentView(Belief.initial(full_matrix, True), (), 8, rng))
     g_wor = strat.choose(AgentView(Belief.initial(full_matrix, False), (), 6, rng))
