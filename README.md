@@ -118,7 +118,10 @@ The other strategies finish in a few minutes.
 
 **Move times.** Running several workers at once, and reusing stored moves, both make move
 times unreliable. The times in the report come from separate runs with one worker, the move
-cache off, and 50 evenly spaced answers:
+cache off, and 50 evenly spaced answers. The committed times were measured on a laptop with an
+AMD Ryzen 5 8540U (6 cores), 14 GB of RAM, Windows 11, Python 3.14 and NumPy 2.5, using one
+BLAS thread. Absolute times will differ on other machines; the ratios between strategies
+should not change much.
 
 ```sh
 T="--seeds 0 --sample 50 --workers 1 --no-cache --traces"
