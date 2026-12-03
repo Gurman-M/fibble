@@ -229,9 +229,10 @@ def worst_case_size(stats: GuessStats) -> np.ndarray:
     The AdversarialLiar picks the worst lie among these feedback rows.
 
     Many guesses share the same worst case, because it ignores probabilities.
-    S5 should break those ties by ``expected_size`` before the index tie-break,
-    e.g. ``worst + expected / (|B| + 1)``. Since expected < |B| + 1, the worst
-    case still decides first. (To do in task 9.)"""
+    S5 (``strategies/minimax.py``) breaks those ties by expected size before the
+    index tie-break: ``worst + expected / (|B| + 1)``. Since expected < |B| + 1,
+    the worst case still decides first. S5 computes this itself, chunk by chunk,
+    so it can prune; this function is the all-guesses reference its tests use."""
     return stats.counts.max(axis=1).astype(np.int64)
 
 

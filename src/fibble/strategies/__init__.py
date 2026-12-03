@@ -8,10 +8,11 @@ from fibble.strategies.base import Strategy
 from fibble.strategies.beam import BeamExpectimax
 from fibble.strategies.entropy import MaxEntropy
 from fibble.strategies.expected_size import ExpectedSize
+from fibble.strategies.minimax import Minimax
 from fibble.strategies.random_pick import RandomPick
 
 # All strategy classes stored here.
-_CLASSES: tuple[type, ...] = (RandomPick, MaxEntropy, ExpectedSize, BeamExpectimax)
+_CLASSES: tuple[type, ...] = (RandomPick, MaxEntropy, ExpectedSize, BeamExpectimax, Minimax)
 
 STRATEGIES: dict[str, type] = {cls.name: cls for cls in _CLASSES}
 

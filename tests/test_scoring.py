@@ -240,7 +240,7 @@ def test_greedy_picks_the_last_candidate(full_matrix, name):
     assert strat.choose(AgentView(b, (Step(0, 0),), 3, np.random.default_rng())) == 42
 
 
-@pytest.mark.parametrize("name", ["s2", "s3", "s4"])
+@pytest.mark.parametrize("name", ["s2", "s3", "s4", "s5"])
 def test_guesses_a_candidate_when_two_remain(full_matrix, words, name):
     # B = {P, Q}. Guessing a candidate needs 1.5 guesses on average; a word that
     # always separates them needs 2.0. Every strategy must guess a candidate.
