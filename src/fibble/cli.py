@@ -7,8 +7,9 @@ Commands so far:
 * ``trace``: play one game and print it turn by turn.
 * ``fit-h``: fit S4's leaf heuristic h(|B|) from held-out S2 games.
 * ``s4-opening``: precompute and save S4's opening move for a mode.
-
-``analyze`` and ``play`` will be added in later tasks.
+* ``analyze``: tables, figures and example traces for the report.
+* ``play``: the demo, where a human guesses (with agent hints).
+* ``liar``: the demo, where a human lies and the agent guesses.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from fibble.heuristic import FIT_SEEDS, fit_from_records, heuristic_path
 from fibble.matrix import CACHE_DIR, build_pattern_matrix, cache_path, load_pattern_matrix
 from fibble.strategies import STRATEGIES, make_strategy
 from fibble.strategies.beam import BeamExpectimax
+from fibble.traces import format_annotated
 from fibble.words import load_words
 
 
@@ -51,7 +53,7 @@ def _build_cache(args: argparse.Namespace) -> None:
 def _run(args: argparse.Namespace) -> None:
     words = load_words()
     seeds = args.seeds if args.seeds is not None else default_seeds(args.env)
-    answers = range(min(args.limit, words.num_answers)) if args.limit is not None else None
+    answers = _answer_subset(args, words.num_answers)
 
     t0 = time.perf_counter()
     records = run_batch(
@@ -94,6 +96,21 @@ def _run(args: argparse.Namespace) -> None:
         )
 
 
+def sample_answers(n: int, num_answers: int) -> list[int]:
+    """``n`` answer indices spread evenly over the (alphabetical) answer list."""
+    n = min(n, num_answers)
+    return sorted({round(i * (num_answers - 1) / max(n - 1, 1)) for i in range(n)})
+
+
+def _answer_subset(args: argparse.Namespace, num_answers: int) -> list[int] | None:
+    """The answers selected by --limit (the first N) or --sample (N spread evenly)."""
+    if args.limit is not None:
+        return list(range(min(args.limit, num_answers)))
+    if args.sample is not None:
+        return sample_answers(args.sample, num_answers)
+    return None
+
+
 def _int_at_least(minimum: int):
     """argparse type: an integer >= ``minimum``, with a clear error otherwise."""
 
@@ -123,7 +140,7 @@ def _trace(args: argparse.Namespace) -> None:
     record = play_game(
         strategy, matrix, words.index_of(word), args.env, args.seed, args.max_guesses
     )
-    print(record.format(words))
+    print(format_annotated(record, words, matrix))
 
 
 def _default_out(strategy_name: str, args: argparse.Namespace) -> Path:
@@ -138,6 +155,8 @@ def _default_out(strategy_name: str, args: argparse.Namespace) -> Path:
         parts.append("seeds" + "-".join(map(str, args.seeds)))
     if args.limit is not None:
         parts.append(f"limit{args.limit}")
+    if args.sample is not None:
+        parts.append(f"sample{args.sample}")
     if args.max_guesses is not None and args.max_guesses != MAX_GUESSES[args.env]:
         parts.append(f"max{args.max_guesses}")
     return RESULTS_DIR / ("_".join(parts) + ".csv")
@@ -195,6 +214,52 @@ def _fit_h(args: argparse.Namespace) -> None:
         print(f"  h({n}) = {h(n):.3f}")
 
 
+def _analyze(args: argparse.Namespace) -> None:
+    from fibble.analysis import run_analysis  # pandas and matplotlib load only when needed
+
+    t0 = time.perf_counter()
+    path = run_analysis(
+        args.results, args.out, args.boot, traces=not args.no_traces, example_answer=args.example
+    )
+    print(f"Wrote tables and figures to {path.parent} in {time.perf_counter() - t0:.1f}s")
+    print(f"Summary: {path}")
+
+
+def _play(args: argparse.Namespace) -> None:
+    from fibble.play import play_guesser
+
+    words = load_words()
+    if args.answer is not None and args.answer.lower() not in words.answers:
+        sys.exit(f"{args.answer!r} is not in the answer list")
+    matrix = load_pattern_matrix(words)
+    play_guesser(
+        matrix,
+        words,
+        args.env,
+        answer=args.answer,
+        seed=args.seed,
+        hints=args.hints,
+        max_guesses=args.max_guesses,
+    )
+
+
+def _liar(args: argparse.Namespace) -> None:
+    from fibble.play import Quit, play_liar
+
+    words = load_words()
+    matrix = load_pattern_matrix(words)
+    try:
+        play_liar(
+            matrix,
+            words,
+            args.strategy,
+            answer=args.answer,
+            strategy_kwargs=_strategy_options(args),
+        )
+    except Quit:
+        pass
+
+
 def main(argv: list[str] | None = None) -> None:
     # Traces print emoji; make sure a redirected Windows stdout can encode them.
     if isinstance(sys.stdout, io.TextIOWrapper):
@@ -236,7 +301,14 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help="default: 0-4 for random, 0 otherwise",
     )
-    p.add_argument("--limit", type=_positive, default=None, help="only the first N answers")
+    subset = p.add_mutually_exclusive_group()
+    subset.add_argument("--limit", type=_positive, default=None, help="only the first N answers")
+    subset.add_argument(
+        "--sample",
+        type=_positive,
+        default=None,
+        help="only N answers spread evenly over the list (for timing runs)",
+    )
     p.add_argument("--out", type=Path, default=None, help="default: results/<strategy>_<env>.csv")
     p.add_argument("--traces", action="store_true", help="also write results/traces/*.jsonl")
     p.add_argument("--workers", type=_positive, default=1, help="processes to use (default 1)")
@@ -280,6 +352,33 @@ def main(argv: list[str] | None = None) -> None:
     )
     add_s4_args(p)
     p.set_defaults(func=_s4_opening, strategy="s4")
+
+    p = sub.add_parser("analyze", help="write the report's tables, figures and example traces")
+    p.add_argument("--results", type=Path, default=RESULTS_DIR, help="default: results/")
+    p.add_argument("--out", type=Path, default=None, help="default: <results>/analysis/")
+    p.add_argument("--boot", type=_positive, default=2000, help="bootstrap resamples")
+    p.add_argument("--no-traces", action="store_true", help="skip the replayed example games")
+    p.add_argument("--example", default="crane", help="answer for the example games")
+    p.set_defaults(func=_analyze)
+
+    p = sub.add_parser("play", help="demo: you guess, the game lies; ask the agent for hints")
+    p.add_argument("--env", choices=MODES, default="random", help="default: random")
+    p.add_argument("--answer", default=None, help="default: a random answer")
+    p.add_argument("--seed", type=_non_negative, default=None, help="default: random")
+    p.add_argument(
+        "--hints",
+        choices=[s for s in STRATEGIES if s != "s1"],
+        default="s4",
+        help="strategy that gives hints (default s4)",
+    )
+    p.add_argument("--max-guesses", type=_positive, default=None)
+    p.set_defaults(func=_play)
+
+    p = sub.add_parser("liar", help="demo: you pick the answer and lie, the agent guesses")
+    p.add_argument("--strategy", choices=list(STRATEGIES), default="s4", help="default: s4")
+    p.add_argument("--answer", default=None, help="default: asked at the start")
+    add_s4_args(p)
+    p.set_defaults(func=_liar)
 
     args = parser.parse_args(argv)
     for flag in ("beam", "pool"):

@@ -2,7 +2,7 @@ import argparse
 
 import pytest
 
-from fibble.cli import _default_out, _strategy_options, main
+from fibble.cli import _default_out, _strategy_options, main, sample_answers
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def test_strategy_options():
 
 
 def _run_args(**kw):
-    base = {"env": "random", "seeds": None, "limit": None, "max_guesses": None}
+    base = {"env": "random", "seeds": None, "limit": None, "sample": None, "max_guesses": None}
     return argparse.Namespace(**{**base, **kw})
 
 
@@ -73,8 +73,23 @@ def _run_args(**kw):
         ({"max_guesses": 8}, "s2_random.csv"),  # the default limit for Fibble
         ({"max_guesses": 6}, "s2_random_max6.csv"),
         ({"seeds": [0], "limit": 100}, "s2_random_seeds0_limit100.csv"),
+        ({"seeds": [0], "sample": 50}, "s2_random_seeds0_sample50.csv"),
     ],
 )
 def test_default_output_name_records_non_default_settings(kw, name):
     # A quick test run (e.g. --limit 10) must never replace the full results file.
     assert _default_out("s2", _run_args(**kw)).name == name
+
+
+def test_sample_spreads_answers_over_the_list():
+    s = sample_answers(5, 2315)
+    assert s == [0, 578, 1157, 1736, 2314]
+    assert sample_answers(1, 2315) == [0]
+    assert sample_answers(5000, 10) == list(range(10))  # capped at the list size
+
+
+def test_limit_and_sample_are_exclusive(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["run", "--strategy", "s1", "--env", "random", "--limit", "5", "--sample", "5"])
+    assert exc.value.code == 2
+    assert "not allowed with" in capsys.readouterr().err
