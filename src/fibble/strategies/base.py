@@ -9,6 +9,8 @@ if TYPE_CHECKING:
 
 
 class Strategy(Protocol):
+    """A guess-selection strategy: picks the next guess from the agent's view."""
+
     name: str
     """Short id used in CSVs and traces, e.g. 's1'."""
 

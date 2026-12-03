@@ -114,6 +114,7 @@ _CACHE_PREFIX = "pattern_matrix_"
 
 
 def cache_path(words: WordLists, cache_dir: Path = CACHE_DIR) -> Path:
+    """The cache file for these word lists (the name includes their fingerprint)."""
     return cache_dir / f"{_CACHE_PREFIX}{fingerprint(words)}.npy"
 
 

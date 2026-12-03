@@ -20,6 +20,7 @@ from fibble.analysis import (
     score,
     summarize,
     timing_summary,
+    wordle_check,
 )
 
 ANSWERS = [f"w{i:03d}" for i in range(40)]
@@ -232,3 +233,25 @@ def test_fmt_time_units():
     assert fmt_time(0.387) == "387 ms"
     assert fmt_time(3.607) == "3.6 s"
     assert fmt_time(float("nan")) == "–"
+
+
+def test_wordle_check_compares_totals_with_the_optimum():
+    n = 2315
+    games = pd.DataFrame(
+        {
+            "strategy": "s2",
+            "env": "wordle",
+            "answer": [f"a{i}" for i in range(n)],
+            "seed": 0,
+            "won": [0] + [1] * (n - 1),  # one loss scores 7
+            "guesses": [6] + [3] * 1150 + [4] * (n - 1151),
+        }
+    )
+    partial = games.head(100).assign(strategy="s5")  # not the full list: skipped
+    df = pd.concat([games, partial], ignore_index=True)
+    df["score"] = score(df)
+    t = wordle_check(df, ["s2", "s5"])
+    total = 7 + 3 * 1150 + 4 * (n - 1151)
+    assert t.Strategy.tolist() == ["S2 max information"]
+    assert t["Total guesses"].iloc[0] == total
+    assert t["Above optimum"].iloc[0].startswith(f"+{total - 7920} ")

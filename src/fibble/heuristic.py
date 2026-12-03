@@ -49,6 +49,7 @@ _BIN_RATIO = 1.25
 
 
 def heuristic_path(lying: bool, data_dir: Path = DATA_DIR) -> Path:
+    """Where the fitted h(|B|) for Fibble or Wordle is stored."""
     return data_dir / ("h_fibble.json" if lying else "h_wordle.json")
 
 
@@ -180,5 +181,6 @@ def fit(ns: np.ndarray, rs: np.ndarray, meta: dict | None = None) -> Heuristic:
 
 
 def fit_from_records(records: Sequence[GameRecord], **meta) -> Heuristic:
+    """Fit h(|B|) from finished S2 games; ``meta`` is stored with the fit."""
     ns, rs, losses = samples(records)
     return fit(ns, rs, {**meta, "games": len(records), "losses": losses})

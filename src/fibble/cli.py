@@ -261,6 +261,7 @@ def _liar(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Parse ``argv`` (default: sys.argv) and run the chosen command."""
     # Traces print emoji; make sure a redirected Windows stdout can encode them.
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")

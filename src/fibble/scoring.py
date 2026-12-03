@@ -111,6 +111,7 @@ class GuessStats:
     """Sorted guess indices of the rows, or None for all guesses."""
 
     def guess_index(self, row: int) -> int:
+        """The guess index (into the full guess list) of row ``row``."""
         return int(row if self.guesses is None else self.guesses[row])
 
     @property

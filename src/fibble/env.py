@@ -87,6 +87,8 @@ class Turn:
 
 @dataclass
 class GameRecord:
+    """One finished (or stopped) game: who played, against what, and every turn."""
+
     strategy: str
     env: str
     answer: int
@@ -152,6 +154,8 @@ class GameRecord:
 
 
 class Liar(Protocol):
+    """Chooses which lie to show; plugs into ``Game.liar``."""
+
     def choose_lie(self, guess: int, true_row: int, belief: Belief) -> Lie | None:
         """Pick the lie to show for a wrong guess. ``belief`` is B before this row."""
         ...
@@ -188,6 +192,7 @@ class AdversarialLiar:
 
 
 def make_liar(mode: str, rng: np.random.Generator) -> Liar:
+    """The liar for a mode: none (wordle), random (seeded by ``rng``) or adversarial."""
     if mode == "wordle":
         return NoLiar()
     if mode == "random":
@@ -241,6 +246,7 @@ class Game:
 
     @property
     def over(self) -> bool:
+        """True once the game is won or the guess limit is reached."""
         return self.won or len(self.turns) >= self.max_guesses
 
     @property
@@ -288,6 +294,7 @@ class Game:
         return turn
 
     def record(self, strategy: str) -> GameRecord:
+        """The game so far as a ``GameRecord``, labelled with the strategy's name."""
         return GameRecord(
             strategy,
             self.mode,

@@ -71,11 +71,13 @@ def _ask(ask: Ask, prompt: str) -> str:
 
 
 def describe(strategy: Strategy) -> str:
+    """The strategy's report-friendly name, e.g. "S4 (beam expectimax)"."""
     base = strategy.name.split("-")[0]
     return DESCRIPTIONS.get(base, strategy.name)
 
 
 def candidates_line(belief: Belief, words: WordLists, limit: int = SHOW_CANDIDATES) -> str:
+    """How many candidates are left, listing them when there are at most ``limit``."""
     n = len(belief)
     if n > limit:
         return f"{n} candidates left"
@@ -240,6 +242,7 @@ class HumanLiar:
         self.words, self.ask, self.say = words, ask, say
 
     def choose_lie(self, guess: int, true_row: int, belief: Belief) -> Lie:
+        """Show the true row, then ask until the player types a valid lie (or "auto")."""
         options = lies(true_row)
         sizes = [len(belief.after(guess, o.row)) for o in options]
         adversarial = int(np.argmax(sizes))  # first of the largest, like AdversarialLiar

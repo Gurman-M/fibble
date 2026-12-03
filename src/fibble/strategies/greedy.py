@@ -50,6 +50,7 @@ class GreedyStrategy:
         return self._matrix
 
     def score(self, stats: GuessStats) -> np.ndarray:
+        """One score per row of ``stats``; subclasses define it (S2, S3)."""
         raise NotImplementedError
 
     def _compute(self, view: AgentView) -> int:

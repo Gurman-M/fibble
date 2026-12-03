@@ -126,6 +126,7 @@ def run_batch(
 
 
 def csv_row(record: GameRecord, words: WordLists) -> dict:
+    """The CSV row for one game (answer as a word, not an index)."""
     return {
         "strategy": record.strategy,
         "env": record.env,

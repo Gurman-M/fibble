@@ -48,11 +48,13 @@ def matrix_fingerprint(matrix: np.ndarray) -> str:
 
 
 def heuristic_fingerprint(h: Heuristic) -> str:
+    """Short hash of h(|B|); a book entry is reused only if h has not changed."""
     data = json.dumps({"n": h.n.tolist(), "h": h.h.tolist()})
     return hashlib.sha256(data.encode()).hexdigest()[:12]
 
 
 def entry_key(lying: bool, k: int, pool: int | None) -> str:
+    """Book key such as "fibble-k20-p100" or "wordle-k20-exact"."""
     return f"{'fibble' if lying else 'wordle'}-k{k}-{'exact' if pool is None else f'p{pool}'}"
 
 

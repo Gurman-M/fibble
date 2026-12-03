@@ -67,6 +67,7 @@ _S4_NAME = re.compile(r"^s4(?:-k(?P<k>\d+))?-p100$")
 
 
 def label(strategy: str) -> str:
+    """The report's name for a strategy id (S4 beam runs other than k = 20 get "S4 k=5" etc.)."""
     if strategy in STRATEGY_LABELS:
         return STRATEGY_LABELS[strategy]
     k = beam_width(strategy)
@@ -341,12 +342,44 @@ def beam_sweep(df: pd.DataFrame, summary_k: pd.DataFrame, n_boot: int = N_BOOT) 
     return pd.DataFrame(rows)
 
 
+WORDLE_OPTIMUM = 7920
+"""Fewest total guesses any strategy needs over the 2,315 answers in Wordle's normal
+mode with the full guess list (a mean of 3.4212). The search is exhaustive, so this is
+a proven optimum, found independently by Alex Selby and by Bertsimas & Paskov (2022).
+"""
+
+
+def wordle_check(df: pd.DataFrame, strategies: Iterable[str]) -> pd.DataFrame:
+    """Sanity check: Wordle total guesses of each strategy vs the proven optimum.
+
+    Only strategies with exactly one game per answer in the standard list are
+    included, because the optimum is a total over that list.
+    """
+    rows = []
+    for s in strategies:
+        run = _run(df, s, "wordle")
+        if len(run) != 2315 or run.answer.nunique() != 2315:
+            continue
+        total = int(run.score.sum())
+        rows.append(
+            {
+                "Strategy": label(s),
+                "Total guesses": total,
+                "Mean": f"{total / 2315:.4f}",
+                "Above optimum": f"+{total - WORDLE_OPTIMUM} (+{(total - WORDLE_OPTIMUM) / 2315:.4f})",
+                "Gap": f"{100 * (total - WORDLE_OPTIMUM) / WORDLE_OPTIMUM:.2f}%",
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------------------
 # Formatting
 # ---------------------------------------------------------------------------
 
 
 def fmt_ci(mean: float, lo: float, hi: float, signed: bool = False) -> str:
+    """ "mean [lo, hi]" to 3 decimals; ``signed`` adds a + to positive values."""
     if np.isnan(mean):
         return "–"
     f = "{:+.3f}" if signed else "{:.3f}"
@@ -354,6 +387,7 @@ def fmt_ci(mean: float, lo: float, hi: float, signed: bool = False) -> str:
 
 
 def fmt_time(seconds: float) -> str:
+    """A duration in µs, ms or s, with 2-3 significant figures; NaN shows as "–"."""
     if seconds is None or np.isnan(seconds):
         return "–"
     if seconds < 0.001:
@@ -364,6 +398,7 @@ def fmt_time(seconds: float) -> str:
 
 
 def markdown_table(df: pd.DataFrame) -> str:
+    """A DataFrame as a GitHub-flavoured Markdown table (values printed as they are)."""
     cols = [str(c) for c in df.columns]
     lines = ["| " + " | ".join(cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
     for row in df.itertuples(index=False):
@@ -372,6 +407,7 @@ def markdown_table(df: pd.DataFrame) -> str:
 
 
 def e1_table(summary: pd.DataFrame, env: str) -> pd.DataFrame:
+    """E1: the report table for one environment, from ``summarize``."""
     rows = []
     for r in summary.loc[summary.env == env].to_dict("records"):
         rows.append(
@@ -393,6 +429,7 @@ def e1_table(summary: pd.DataFrame, env: str) -> pd.DataFrame:
 
 
 def e2_table(cost: pd.DataFrame) -> pd.DataFrame:
+    """E2: Wordle mean plus the paired cost of each liar, from ``cost_of_lying``."""
     rows = []
     for s, grp in cost.groupby("strategy", sort=False):
         row = {"Strategy": label(str(s)), "Wordle": f"{grp.wordle_mean.iloc[0]:.3f}"}
@@ -428,6 +465,7 @@ def e3_table(summary: pd.DataFrame) -> pd.DataFrame:
 
 
 def e4_table(sweep: pd.DataFrame) -> pd.DataFrame:
+    """E4: one row per (environment, k), from ``beam_sweep``."""
     rows = []
     for r in sweep.to_dict("records"):
         rows.append(
@@ -627,6 +665,20 @@ def run_analysis(
     ]
     if not sweep.empty:
         md += ["", "## E4: S4 beam width", "", markdown_table(e4_table(sweep))]
+    check = wordle_check(df, strategies)
+    if not check.empty:
+        check.to_csv(out_dir / "wordle_check.csv", index=False)
+        md += [
+            "",
+            "## Sanity check: Wordle vs the proven optimum",
+            "",
+            (
+                f"The best possible Wordle strategy needs {WORDLE_OPTIMUM} guesses in total over the "
+                f"2,315 answers (mean {WORDLE_OPTIMUM / 2315:.4f})."
+            ),
+            "",
+            markdown_table(check),
+        ]
     md += ["", "## Figures", ""] + [f"![{p.stem}]({p.name})" for p in figures]
     path = out_dir / "summary.md"
     path.write_text("\n".join(md) + "\n", encoding="utf-8")
