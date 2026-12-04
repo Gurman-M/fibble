@@ -82,7 +82,7 @@ When two guesses score the same, S2–S5 prefer a guess that could be the answer
 
 - **S4, step 2** considers only S2's top 100 guesses plus the remaining answers, not all
   12,972. On 12 test positions, this changed the result by about 0.001 guesses and made
-  S4 25–75× faster. The full search is still available with `--pool exact`.
+  S4 78–96× faster (median 88×). The full search is still available with `--pool exact`.
 - **S4's h** is fitted on seeds 100–104, which the evaluation (seeds 0–4) never uses.
 - **S4's first move** is the same in every game, so it is computed once and saved in
   `data/s4_openings.json`.

@@ -57,11 +57,12 @@ class BeamExpectimax(GreedyStrategy):
     turns up under different beam guesses and in later games.
 
     Restricted follow-up search (``pool``): an exact follow-up runs S2 over all
-    12,972 guesses for every B', which costs 18-180 s per move. With ``pool=M``
+    12,972 guesses for every B', which costs 15-140 s per move. With ``pool=M``
     (default 100), S2's follow-up search covers only the top M guesses for the
     current move plus B''s own candidates. The beam itself still comes from all
     guesses. On 12 real positions this changed E(pick) by 0.0012 guesses on
-    average (0.008 at most) and was 25-75x faster. ``pool=None`` is the exact
+    average (0.008 at most) and was 78-96x faster (median 88x; see
+    ``fibble pool-check``). ``pool=None`` is the exact
     version. The name records the setting: ``s4-p100`` or ``s4-exact``.
 
     Opening book: the first move is the same in every game of a mode, but at
