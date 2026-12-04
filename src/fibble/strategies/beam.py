@@ -119,6 +119,13 @@ class BeamExpectimax(GreedyStrategy):
 
     def search(self, b: Belief) -> int:
         """Run the full depth-2 search for belief ``b`` (no opening book, no move cache)."""
+        beam, values, stats = self.beam_values(b)
+        # Lowest guess index first; then in B; then S2 rank (the beam order).
+        order = np.lexsort((np.arange(len(beam)), ~stats.in_b[beam], np.round(values, 9)))
+        return int(beam[order[0]])
+
+    def beam_values(self, b: Belief) -> tuple[np.ndarray, np.ndarray, GuessStats]:
+        """The beam for ``b`` (S2 order), E(g) for each beam guess, and the stats of ``b``."""
         stats = guess_stats(b)
         info = information_gain(stats)
         beam = top_k(info, stats.in_b, self.k, maximize=True)
@@ -131,9 +138,7 @@ class BeamExpectimax(GreedyStrategy):
             # same number of expected guesses.
             self._follow_cache.clear()
         values = np.array([self.expected_guesses(b, stats, int(g)) for g in beam])
-        # Lowest guess index first; then in B; then S2 rank (the beam order).
-        order = np.lexsort((np.arange(len(beam)), ~stats.in_b[beam], np.round(values, 9)))
-        return int(beam[order[0]])
+        return beam, values, stats
 
     def expected_guesses(self, b: Belief, stats: GuessStats, g: int) -> float:
         """E(g): expected guesses to finish if ``g`` is played now (``stats`` is for ``b``)."""

@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, NamedTuple, Protocol
 import numpy as np
 
 from fibble.belief import Belief
-from fibble.patterns import ALL_GREEN, Lie, lies, render
+from fibble.patterns import ALL_GREEN, Lie, lies, parse, render
 
 if TYPE_CHECKING:
     from fibble.strategies.base import Strategy
@@ -129,6 +129,26 @@ class GameRecord:
                 for t in self.turns
             ],
         }
+
+    @classmethod
+    def from_dict(cls, d: dict, words: WordLists) -> GameRecord:
+        """The inverse of ``to_dict`` (move times keep their 6 rounded decimals)."""
+        colours = {name: c for c, name in enumerate(_COLOUR_NAMES)}
+        turns = [
+            Turn(
+                words.index_of(t["guess"]),
+                parse(t["true_row"]),
+                parse(t["shown_row"]),
+                t["lie_tile"],
+                None if t["lie_colour"] is None else colours[t["lie_colour"]],
+                t["b_before"],
+                t["b_after"],
+                t["move_time_s"],
+            )
+            for t in d["turns"]
+        ]
+        answer = words.index_of(d["answer"])
+        return cls(d["strategy"], d["env"], answer, d["seed"], d["max_guesses"], turns, d["won"])
 
     def format(self, words: WordLists) -> str:
         """Readable trace, one line per turn, for the terminal and the demo."""

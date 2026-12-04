@@ -153,3 +153,9 @@ def write_traces(records: Iterable[GameRecord], path: Path, words: WordLists) ->
     with path.open("w", encoding="utf-8") as f:
         for r in records:
             f.write(json.dumps(r.to_dict(words), ensure_ascii=False) + "\n")
+
+
+def read_traces(path: Path, words: WordLists) -> list[GameRecord]:
+    """The records in a trace file written by ``write_traces``."""
+    with path.open(encoding="utf-8") as f:
+        return [GameRecord.from_dict(json.loads(line), words) for line in f if line.strip()]

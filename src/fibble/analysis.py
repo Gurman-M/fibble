@@ -166,13 +166,14 @@ def cluster_bootstrap(
 
 
 def paired_difference(
-    a: pd.DataFrame, b: pd.DataFrame, n_boot: int = N_BOOT
+    a: pd.DataFrame, b: pd.DataFrame, n_boot: int = N_BOOT, column: str = "score"
 ) -> tuple[float, float, float]:
-    """Mean of score(a) - score(b) over the games both played, with a 95% CI."""
-    m = a.merge(b, on=["answer", "seed"], suffixes=("_a", "_b"), validate="one_to_one")
+    """Mean of a - b in ``column`` (default: score) over the games both played, with a 95% CI."""
+    cols = ["answer", "seed", column]
+    m = a[cols].merge(b[cols], on=["answer", "seed"], suffixes=("_a", "_b"), validate="one_to_one")
     if m.empty:
         raise ValueError("the two runs share no (answer, seed) games")
-    d = m.score_a.to_numpy() - m.score_b.to_numpy()
+    d = m[f"{column}_a"].to_numpy(dtype=float) - m[f"{column}_b"].to_numpy(dtype=float)
     return cluster_bootstrap(d, m.answer.to_numpy(), n_boot)
 
 
@@ -398,11 +399,18 @@ def fmt_time(seconds: float) -> str:
 
 
 def markdown_table(df: pd.DataFrame) -> str:
-    """A DataFrame as a GitHub-flavoured Markdown table (values printed as they are)."""
-    cols = [str(c) for c in df.columns]
+    """A DataFrame as a GitHub-flavoured Markdown table (values printed as they are).
+
+    A "|" inside a cell (as in |B|) is escaped so it doesn't split the cell.
+    """
+
+    def cell(v: object) -> str:
+        return str(v).replace("|", "\\|")
+
+    cols = [cell(c) for c in df.columns]
     lines = ["| " + " | ".join(cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
     for row in df.itertuples(index=False):
-        lines.append("| " + " | ".join(str(v) for v in row) + " |")
+        lines.append("| " + " | ".join(cell(v) for v in row) + " |")
     return "\n".join(lines)
 
 
@@ -586,15 +594,48 @@ def example_traces(
 # ---------------------------------------------------------------------------
 
 
+class Report:
+    """Builds summary.md; every table also goes to ``tex/<name>.tex`` as booktabs."""
+
+    def __init__(self, out_dir: Path):
+        self.out_dir = out_dir
+        self.md: list[str] = []
+        self.figures: list[Path] = []
+
+    def lines(self, *lines: str) -> None:
+        """Append Markdown lines."""
+        self.md.extend(lines)
+
+    def table(self, name: str, df: pd.DataFrame) -> None:
+        """Append ``df`` as a Markdown table and write it as ``tex/<name>.tex``."""
+        from fibble.latex import write_booktabs
+
+        write_booktabs(df, self.out_dir / "tex" / f"{name}.tex")
+        self.md += ["", markdown_table(df)]
+
+    def write(self) -> Path:
+        """Write summary.md (with the figures listed at the end) and return its path."""
+        md = [*self.md, "", "## Figures", ""]
+        md += [f"![{p.stem}]({p.name})" for p in self.figures]
+        path = self.out_dir / "summary.md"
+        path.write_text("\n".join(md) + "\n", encoding="utf-8")
+        return path
+
+
 def run_analysis(
     results_dir: Path = RESULTS_DIR,
     out_dir: Path | None = None,
     n_boot: int = N_BOOT,
     traces: bool = True,
     example_answer: str = "crane",
+    extras: bool = True,
 ) -> Path:
-    """Write every table (Markdown + CSV), figure and example trace. Returns summary.md."""
-    from fibble import plots
+    """Write every table (Markdown, CSV, LaTeX), figure (PNG, PDF) and example trace.
+
+    ``extras`` adds the deeper analyses of ``fibble.diagnostics`` (these need the
+    pattern matrix and, for some sections, full traces). Returns summary.md.
+    """
+    from fibble import diagnostics, plots
 
     out_dir = out_dir or results_dir / "analysis"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -624,16 +665,17 @@ def run_analysis(
     hists.to_csv(out_dir / "histograms.csv", index=False)
     timing_summary(timing).to_csv(out_dir / "timing.csv", index=False)
 
-    figures = [
+    rep = Report(out_dir)
+    rep.figures += [
         plots.means_with_ci(summary, out_dir / "e1_means.png"),
         plots.guess_histograms(df, strategies, out_dir / "histograms.png"),
     ]
     if not cost.empty:
-        figures.append(plots.cost_of_lying(cost, out_dir / "e2_cost_of_lying.png"))
+        rep.figures.append(plots.cost_of_lying(cost, out_dir / "e2_cost_of_lying.png"))
     if not sweep.empty:
-        figures.append(plots.beam_sweep(sweep, out_dir / "e4_beam_sweep.png"))
+        rep.figures.append(plots.beam_sweep(sweep, out_dir / "e4_beam_sweep.png"))
 
-    md = [
+    rep.lines(
         "# Results",
         "",
         "Mean guesses count a loss as the guess limit + 1 (7 in Wordle, 9 in Fibble).",
@@ -642,46 +684,52 @@ def run_analysis(
             "Move times come from single-worker, no-cache runs on a sample of answers "
             '(results/timing); "–" means no timing run.'
         ),
+        "Every table is also in tex/ as a LaTeX booktabs tabular; every figure also as a PDF.",
         "",
         "## E1: strategy comparison",
-    ]
+    )
     for env in MODES:
         if (summary.env == env).any():
-            md += ["", f"### {ENV_LABELS[env]}", "", markdown_table(e1_table(summary, env))]
+            rep.lines("", f"### {ENV_LABELS[env]}")
+            rep.table(f"e1_{env}", e1_table(summary, env))
     if not cost.empty:
-        md += [
-            "",
-            "## E2: cost of lying (Fibble minus Wordle, paired by answer)",
-            "",
-            markdown_table(e2_table(cost)),
-        ]
-    md += [
+        rep.lines("", "## E2: cost of lying (Fibble minus Wordle, paired by answer)")
+        rep.table("e2_cost_of_lying", e2_table(cost))
+    rep.lines(
         "",
         "## E3: robustness (cross-play)",
         "",
         "Regret is the paired difference in mean guesses to the best strategy for that liar.",
-        "",
-        markdown_table(e3_table(summary)),
-    ]
+    )
+    rep.table("e3_cross_play", e3_table(summary))
     if not sweep.empty:
-        md += ["", "## E4: S4 beam width", "", markdown_table(e4_table(sweep))]
+        rep.lines("", "## E4: S4 beam width")
+        rep.table("e4_beam_sweep", e4_table(sweep))
     check = wordle_check(df, strategies)
     if not check.empty:
         check.to_csv(out_dir / "wordle_check.csv", index=False)
-        md += [
+        rep.lines(
             "",
             "## Sanity check: Wordle vs the proven optimum",
             "",
             (
                 f"The best possible Wordle strategy needs {WORDLE_OPTIMUM} guesses in total over the "
-                f"2,315 answers (mean {WORDLE_OPTIMUM / 2315:.4f})."
+                f"2,315 answers (mean {WORDLE_OPTIMUM / 2315:.4f}) [1, 2]."
             ),
-            "",
-            markdown_table(check),
-        ]
-    md += ["", "## Figures", ""] + [f"![{p.stem}]({p.name})" for p in figures]
-    path = out_dir / "summary.md"
-    path.write_text("\n".join(md) + "\n", encoding="utf-8")
+        )
+        rep.table("wordle_check", check)
+    if extras:
+        diagnostics.write_sections(rep, df, summary, strategies, results_dir, n_boot)
+    rep.lines(
+        "",
+        "## References",
+        "",
+        '1. A. Selby, "The best strategies for Wordle", 2022. '
+        "https://sonorouschocolate.com/notes/index.php/The_best_strategies_for_Wordle",
+        '2. D. Bertsimas and A. Paskov, "An Exact Solution to Wordle", '
+        "*Operations Research* 73(3):1384–1394, 2025. https://doi.org/10.1287/opre.2022.0434",
+    )
+    path = rep.write()
 
     if traces:
         (out_dir / "traces.md").write_text(

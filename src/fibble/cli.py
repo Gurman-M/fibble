@@ -8,6 +8,8 @@ Commands so far:
 * ``fit-h``: fit S4's leaf heuristic h(|B|) from held-out S2 games.
 * ``s4-opening``: precompute and save S4's opening move for a mode.
 * ``analyze``: tables, figures and example traces for the report.
+* ``pool-check``: S4's pooled vs exact follow-up search on 12 fixed positions.
+* ``s5-pruning``: replay S5's games and log how many guesses each move scores.
 * ``play``: the demo, where a human guesses (with agent hints).
 * ``liar``: the demo, where a human lies and the agent guesses.
 """
@@ -219,10 +221,38 @@ def _analyze(args: argparse.Namespace) -> None:
 
     t0 = time.perf_counter()
     path = run_analysis(
-        args.results, args.out, args.boot, traces=not args.no_traces, example_answer=args.example
+        args.results,
+        args.out,
+        args.boot,
+        traces=not args.no_traces,
+        example_answer=args.example,
+        extras=not args.no_extras,
     )
     print(f"Wrote tables and figures to {path.parent} in {time.perf_counter() - t0:.1f}s")
     print(f"Summary: {path}")
+
+
+def _pool_check(args: argparse.Namespace) -> None:
+    from fibble.poolcheck import pool_check_path, run_pool_check, summarize_pool_check
+
+    words = load_words()
+    t0 = time.perf_counter()
+    check = run_pool_check(load_pattern_matrix(words), words)
+    path = pool_check_path(args.results)
+    check.to_csv(path, index=False)
+    print(summarize_pool_check(check).round(4).to_string(index=False))
+    print(f"Wrote {path} in {time.perf_counter() - t0:.0f}s")
+
+
+def _s5_pruning(args: argparse.Namespace) -> None:
+    from fibble.diagnostics import S5_PRUNING_FILE, pruning_summary, s5_pruning_run
+
+    t0 = time.perf_counter()
+    moves = s5_pruning_run({env: default_seeds(env) for env in args.env}, args.workers)
+    path = args.results / S5_PRUNING_FILE
+    moves.to_csv(path, index=False)
+    print(pruning_summary(moves).to_string(index=False))
+    print(f"Wrote {len(moves)} moves to {path} in {time.perf_counter() - t0:.0f}s")
 
 
 def _play(args: argparse.Namespace) -> None:
@@ -360,7 +390,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--boot", type=_positive, default=2000, help="bootstrap resamples")
     p.add_argument("--no-traces", action="store_true", help="skip the replayed example games")
     p.add_argument("--example", default="crane", help="answer for the example games")
+    p.add_argument("--no-extras", action="store_true", help="skip the diagnostic sections")
     p.set_defaults(func=_analyze)
+
+    p = sub.add_parser("pool-check", help="S4 pooled vs exact follow-up on 12 positions (~20 min)")
+    p.add_argument("--results", type=Path, default=RESULTS_DIR, help="default: results/")
+    p.set_defaults(func=_pool_check)
+
+    p = sub.add_parser("s5-pruning", help="replay S5's games and log its pruning per move")
+    p.add_argument("--env", nargs="+", choices=MODES, default=list(MODES))
+    p.add_argument("--workers", type=_positive, default=1)
+    p.add_argument("--results", type=Path, default=RESULTS_DIR, help="default: results/")
+    p.set_defaults(func=_s5_pruning)
 
     p = sub.add_parser("play", help="demo: you guess, the game lies; ask the agent for hints")
     p.add_argument("--env", choices=MODES, default="random", help="default: random")

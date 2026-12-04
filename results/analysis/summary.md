@@ -3,6 +3,7 @@
 Mean guesses count a loss as the guess limit + 1 (7 in Wordle, 9 in Fibble).
 95% CIs are bootstraps over answers; Δ columns are paired differences.
 Move times come from single-worker, no-cache runs on a sample of answers (results/timing); "–" means no timing run.
+Every table is also in tex/ as a LaTeX booktabs tabular; every figure also as a PDF.
 
 ## E1: strategy comparison
 
@@ -73,7 +74,7 @@ Regret is the paired difference in mean guesses to the best strategy for that li
 
 ## Sanity check: Wordle vs the proven optimum
 
-The best possible Wordle strategy needs 7920 guesses in total over the 2,315 answers (mean 3.4212).
+The best possible Wordle strategy needs 7920 guesses in total over the 2,315 answers (mean 3.4212) [1, 2].
 
 | Strategy | Total guesses | Mean | Above optimum | Gap |
 |---|---|---|---|---|
@@ -83,9 +84,152 @@ The best possible Wordle strategy needs 7920 guesses in total over the 2,315 ans
 | S4 beam expectimax | 7932 | 3.4263 | +12 (+0.0052) | 0.15% |
 | S5 minimax | 8142 | 3.5171 | +222 (+0.0959) | 2.80% |
 
+## Validation: S4's restricted follow-up search (M = 100) vs exact
+
+The same 100 random-liar games (first 100 answers, seed 0) played with both settings.
+
+| S4 follow-up | Games | Win % | Mean guesses [95% CI] |
+|---|---|---|---|
+| exact follow-up | 100 | 100.0 | 4.220 [4.080, 4.370] |
+| pooled (M = 100) | 100 | 100.0 | 4.220 [4.090, 4.360] |
+
+| Measure | Value |
+|---|---|
+| Paired difference, pooled − exact [95% CI] | +0.000 [-0.130, +0.120] |
+| Largest per-game difference | 2 guesses |
+| Games with a different guess count | 22 of 100 |
+| Same pick, all shared moves | 297 of 337 (88.1%) |
+| Same pick, shared moves with \|B\| ≥ 3 | 249 of 289 (86.2%) |
+| Games with identical guesses throughout | 60 of 100 |
+
+On 12 fixed mid-game Fibble positions (|B| from 22 to 471; `fibble pool-check`). Regret = exact E of the pooled pick minus exact E of the exact pick, in guesses.
+
+| Follow-up pool M | Same pick as exact | Mean regret | Max regret | Time per move |
+|---|---|---|---|---|
+| 100 | 75% | 0.0011 | 0.0080 | 2.43 s |
+| 300 | 75% | 0.0011 | 0.0080 | 3.63 s |
+| 1000 | 83% | 0.0005 | 0.0050 | 9.75 s |
+| exact | 100% | 0.0000 | 0.0000 | 88.84 s |
+
+## Information per row
+
+Mutual information I(answer; row | opener) at the start of the game; Fibble uses the random-liar model.
+
+| Opener | Wordle bits | Fibble bits | Fibble / Wordle |
+|---|---|---|---|
+| SOARE | 5.886 | 3.696 | 0.63 |
+| SALET | 5.835 | 3.629 | 0.62 |
+| SLATE | 5.856 | 3.651 | 0.62 |
+| ROATE | 5.883 | 3.690 | 0.63 |
+| RAISE | 5.878 | 3.670 | 0.62 |
+
+Mean bits per row, log2(|B| before / |B| after), over all rows except the winning one.
+
+| Strategy | Random liar |
+|---|---|
+| S1 random | 2.55 |
+
+## Adversarial losses
+
+S1 (random baseline) loses 1056 games; they are not listed.
+
+| Strategy | Lost | \|B\| at the end: median (range) | Lost answers |
+|---|---|---|---|
+| S2 max information | 57 | – | BOOBY, COWER, CRIMP, CURVY, DILLY, DIMLY, FLACK, FOYER, FRIED, GAYLY, GLOSS, GLOVE, GOOFY, HARSH, HASTE, HOVER, HUSKY, HUSSY, JOKER, LEMUR, LOWLY, MAIZE, MERGE, MILKY, MOVER, MOWER, NINNY, OCTET, OFFER, PADDY, PAYER, PRIVY, RAZOR, RIVER, RODEO, ROGER, ROVER, ROWER, SHUSH, SHYLY, SIXTY, SLOSH, SLOTH, SNEER, SPOOL, TACKY, TASTE, TOOTH, TOWEL, VERGE, VOTER, WAIVE, WASTE, WATCH, WILLY, WINCH, YOUTH |
+| S3 expected size | 58 | – | ATTIC, CRAZE, ENJOY, GAUNT, GIDDY, GRADE, GREEN, JAUNT, JELLY, JOKER, KNOCK, LEGGY, LOOPY, LOWLY, LUMPY, MAMMA, MELEE, MOWER, MUSKY, NERDY, PATCH, PAYEE, PIXIE, PIZZA, POKER, PREEN, PUFFY, PULPY, QUIRK, RENEW, RIGID, ROTOR, SEVER, SISSY, SOGGY, STEEP, SWOON, TAFFY, TAUNT, THEIR, THESE, TIGER, TIMER, TIMID, TWINE, UNIFY, VALVE, VAUNT, VERGE, VIRUS, VOTER, WATCH, WHARF, WHIRL, WHOSE, WIDTH, WOOER, WOVEN |
+| S4 beam expectimax | 59 | – | BITTY, CAVIL, CLICK, DRIER, DRIVE, DUMMY, EDIFY, ESTER, EVOKE, FLAKE, FLUFF, FREED, GAUNT, GIPSY, GOLEM, HATCH, HAUNT, HOVER, HURRY, HUSKY, JOLLY, KAYAK, KITTY, LARVA, LEASE, LOOPY, LOWLY, MANGA, MATCH, MURKY, MUSKY, OFFER, PIXIE, POKER, POLYP, PRIZE, RARER, REFER, ROGER, ROVER, RUDDY, SKIER, TAUNT, TAWNY, TOOTH, TRUNK, TUBER, TWEED, TYING, ULCER, URINE, USURP, VIGIL, WAFER, WATCH, WAVER, WISPY, WOOLY, WORSE |
+| S5 minimax | 24 | – | FOUND, FRISK, GAWKY, GOODY, HATCH, HOLLY, LOBBY, LOWLY, MOUSE, MOVER, PATTY, POUND, PULPY, TAPER, TATTY, TAUNT, VALVE, VAUNT, WATER, WOODY, WOOLY, WOOZY, WOUND, YOUNG |
+
+Answers lost by both strategies (diagonal: each strategy's total).
+
+| Strategy | S1 | S2 | S3 | S4 | S5 |
+|---|---|---|---|---|---|
+| S1 random | 1056 | 26 | 30 | 29 | 11 |
+| S2 max information | 26 | 57 | 6 | 8 | 2 |
+| S3 expected size | 30 | 6 | 58 | 8 | 5 |
+| S4 beam expectimax | 29 | 8 | 8 | 59 | 4 |
+| S5 minimax | 11 | 2 | 5 | 4 | 24 |
+
+Each lost answer's largest *family*: answers that match it in 4 of 5 positions (e.g. _ATCH). One row can split such a family only a few ways, and a lie can keep any member alive. Below: the 24 answers lost by two or more of S2–S5 (all 170 are in adversarial_lost_answers.csv).
+
+| Answer | Family | Family size | Lost by |
+|---|---|---|---|
+| LOWLY | _OWLY | 1 | S2 S3 S4 S5 |
+| WATCH | _ATCH | 7 | S2 S3 S4 |
+| TAUNT | _AUNT | 6 | S3 S4 S5 |
+| HATCH | _ATCH | 7 | S4 S5 |
+| MOWER | _OWER | 7 | S2 S3 |
+| GAUNT | _AUNT | 6 | S3 S4 |
+| VAUNT | _AUNT | 6 | S3 S5 |
+| HOVER | _OVER | 5 | S2 S4 |
+| MOVER | _OVER | 5 | S2 S5 |
+| ROVER | _OVER | 5 | S2 S4 |
+| HUSKY | _USKY | 3 | S2 S4 |
+| MUSKY | _USKY | 3 | S3 S4 |
+| POKER | PO_ER | 3 | S3 S4 |
+| ROGER | RO_ER | 3 | S2 S4 |
+| TOOTH | _OOTH | 3 | S2 S4 |
+| VALVE | _ALVE | 3 | S3 S5 |
+| VERGE | VER_E | 3 | S2 S3 |
+| WOOLY | WOO_Y | 3 | S4 S5 |
+| JOKER | _OKER | 2 | S2 S3 |
+| PULPY | PU_PY | 2 | S3 S5 |
+| LOOPY | _OOPY | 1 | S3 S4 |
+| OFFER | _FFER | 1 | S2 S4 |
+| PIXIE | _IXIE | 1 | S3 S4 |
+| VOTER | _OTER | 1 | S2 S3 |
+
+Families (size ≥ 4) with the most lost answers among S2–S5: _AUNT (5), _ATCH (4), _OWER (3), _OVER (3), _OUND (3), _ASTE (3), _ILLY (2), _ATTY (2).
+
+| Answers | Count | Median family size | Family size ≥ 5 |
+|---|---|---|---|
+| All answers | 2315 | 2 | 7% |
+| Lost by S2–S5 (any) | 170 | 2 | 18% |
+| Lost by S5 | 24 | 4 | 46% |
+
+Paired win-rate difference against the adversarial liar (S5 minus each).
+
+| Comparison | Win % difference [95% CI] |
+|---|---|
+| S5 − S1 | +44.58 [+42.55, +46.70] |
+| S5 − S2 | +1.43 [+0.73, +2.16] |
+| S5 − S3 | +1.47 [+0.78, +2.20] |
+| S5 − S4 | +1.51 [+0.78, +2.25] |
+
+## S5 pruning
+
+Not measured yet: run `fibble s5-pruning` (writes results/s5_pruning.csv).
+
+## Lie detection
+
+When each lie is caught: the first row after which every remaining candidate agrees on which tile lied. Share of all lies; the mean counts only lies caught before the win.
+
+| Strategy | Liar | Lies | same row (%) | 1 row later (%) | 2 rows later (%) | 3+ rows later (%) | only by the win (%) | never (lost) (%) | Mean rows to catch |
+|---|---|---|---|---|---|---|---|---|---|
+| S1 random | Random liar | 47144 | 34.7 | 28.5 | 17.6 | 9.9 | 9.3 | 0.0 | 1.06 |
+
+## S4 calibration
+
+S4's own prediction E(opener) assumes a random liar and no guess limit. It is close in Wordle and against the random liar, but far too optimistic against the adversary.
+
+| Env | Opener | Model | Predicted E(opener) | Measured mean [95% CI] | Measured − predicted | Mean when won |
+|---|---|---|---|---|---|---|
+| wordle | SLATE | no lies | 3.504 | 3.426 [3.404, 3.453] | -0.078 | 3.426 |
+| random | SLATE | random liar | 4.548 | 4.477 [4.458, 4.498] | -0.071 | 4.477 |
+| adversarial | SLATE | random liar | 4.548 | 6.876 [6.838, 6.914] | +2.328 | 6.820 |
+
+**Trace coverage.** Sections built from traces use: s1_random. Missing: s1_wordle, s1_adversarial, s2_wordle, s2_random, s2_adversarial, s3_wordle, s3_random, s3_adversarial, s4-p100_wordle, s4-p100_random, s4-p100_adversarial, s5_wordle, s5_random, s5_adversarial (rerun with `--traces` into results/traces/).
+
+## References
+
+1. A. Selby, "The best strategies for Wordle", 2022. https://sonorouschocolate.com/notes/index.php/The_best_strategies_for_Wordle
+2. D. Bertsimas and A. Paskov, "An Exact Solution to Wordle", *Operations Research* 73(3):1384–1394, 2025. https://doi.org/10.1287/opre.2022.0434
+
 ## Figures
 
 ![e1_means](e1_means.png)
 ![histograms](histograms.png)
 ![e2_cost_of_lying](e2_cost_of_lying.png)
 ![e4_beam_sweep](e4_beam_sweep.png)
+![b_trajectory](b_trajectory.png)
+![h_curves](h_curves.png)

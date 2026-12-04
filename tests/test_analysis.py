@@ -208,8 +208,12 @@ def test_timing_splits_opening_and_later_moves(results):
 
 def test_run_analysis_writes_everything(results):
     _write_timing(results)
-    summary = run_analysis(results, n_boot=100, traces=False)
+    summary = run_analysis(results, n_boot=100, traces=False, extras=False)
     out = summary.parent
+    for name in ("e1_wordle", "e1_random", "e2_cost_of_lying", "e3_cross_play", "e4_beam_sweep"):
+        assert (out / "tex" / f"{name}.tex").exists(), name
+    for name in ("e1_means", "histograms", "e2_cost_of_lying", "e4_beam_sweep"):
+        assert (out / f"{name}.pdf").exists(), name
     for name in (
         "e1_summary.csv",
         "e2_cost_of_lying.csv",

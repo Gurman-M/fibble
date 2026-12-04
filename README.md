@@ -142,10 +142,20 @@ uv run fibble analyze
 
 This writes `results/analysis/`:
 
-- `summary.md`: the E1–E4 tables and the Wordle sanity check.
-- CSVs of every table.
-- The figures as PNGs.
+- `summary.md`: the E1–E4 tables, the Wordle sanity check, and deeper analyses (pooled vs
+  exact S4, information per row, |B| over the game, adversarial losses, S5 pruning, lie
+  detection, S4 calibration, what the liars do).
+- CSVs of every table, and every table as a LaTeX booktabs file in `tex/`.
+- The figures as PNGs and as vector PDFs sized for a 6.5 in text width.
 - `traces.md`: annotated example games.
+
+Some sections need extra inputs. Sections built from traces need the runs above to be
+repeated with `--traces`. The other two inputs each come from their own command:
+
+```sh
+uv run fibble s5-pruning --workers 8   # results/s5_pruning.csv, about 4 minutes
+uv run fibble pool-check               # results/s4_pool_check.csv, about 20 minutes
+```
 
 **How the numbers are calculated.**
 
