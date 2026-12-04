@@ -38,7 +38,7 @@ from fibble.belief import Belief
 from fibble.env import AgentView, GameRecord, play_game
 from fibble.harness import read_traces
 from fibble.matrix import load_pattern_matrix
-from fibble.patterns import LIES_PER_ROW, NUM_PATTERNS, decode
+from fibble.patterns import LIES_PER_ROW, NUM_PATTERNS, decode, lies
 from fibble.scoring import guess_stats, information_gain, pattern_histogram
 from fibble.strategies.beam import BeamExpectimax
 from fibble.strategies.minimax import Minimax
@@ -627,6 +627,35 @@ def s4_calibration(summary: pd.DataFrame, opening: dict[bool, tuple[str, float]]
 # ---------------------------------------------------------------------------
 
 
+def adversarial_rows(
+    records: dict[tuple[str, str], list[GameRecord]],
+    matrix: np.ndarray,
+    strategies: Sequence[str],
+) -> pd.DataFrame:
+    """Every lie the adversarial liar told, and whether its choice was a tie.
+
+    The liar keeps the lie that leaves the most candidates. When several lies
+    leave the same, largest number, it takes the first in ``patterns.lies``
+    order (tile 1 first), so ties bias the tile shares; ``tied`` marks them.
+    Columns: strategy, tile (1-5), change ("grey → yellow", ...), tied.
+    """
+    rows = []
+    for (strategy, env), recs in records.items():
+        if env != "adversarial" or strategy not in strategies:
+            continue
+        for r in recs:
+            b = Belief.initial(matrix, True)
+            for t in r.turns:
+                if t.lie_tile is None or t.lie_colour is None:
+                    break  # the winning guess
+                sizes = [len(b.after(t.guess, o.row)) for o in lies(t.true_row)]
+                true_colour = decode(t.true_row)[t.lie_tile]
+                change = f"{COLOURS[true_colour]} → {COLOURS[t.lie_colour]}"
+                rows.append((strategy, t.lie_tile + 1, change, sizes.count(max(sizes)) > 1))
+                b = b.after(t.guess, t.shown_row)
+    return pd.DataFrame(rows, columns=["strategy", "tile", "change", "tied"])
+
+
 def liar_choices(
     turns: pd.DataFrame, strategies: Sequence[str]
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -781,6 +810,17 @@ def write_sections(
     s1_lost = int(((df.strategy == "s1") & (df.env == "adversarial") & (df.won == 0)).sum())
     rep.lines("", f"S1 (random baseline) loses {s1_lost} games; they are not listed.")
     rep.table("adversarial_losses", per_s)
+    if turns is not None:
+        lost_turns = turns.loc[
+            (turns.env == "adversarial") & ~turns.won.astype(bool) & turns.strategy.isin(searching)
+        ]
+        end = lost_turns.sort_values("turn").groupby(["strategy", "answer"]).b_after.last()
+        if len(end):
+            rep.lines(
+                "",
+                f"In {int((end == 1).sum())} of {len(end)} losses by S2–S5, |B| = 1 after the "
+                "last guess: the agent knew the answer but had no guess left.",
+            )
     rep.lines("", "Answers lost by both strategies (diagonal: each strategy's total).")
     rep.table("adversarial_loss_overlap", loss_overlap(lost_answers(df), strategies))
     per_a.to_csv(out_dir / "adversarial_lost_answers.csv", index=False)
@@ -828,16 +868,16 @@ def write_sections(
 
     # 9. Lie detection -------------------------------------------------------------------------
     if records:
-        lies = lie_detection(records, matrix)
-        if not lies.empty:
-            lies.to_csv(out_dir / "lie_detection.csv", index=False)
+        caught = lie_detection(records, matrix)
+        if not caught.empty:
+            caught.to_csv(out_dir / "lie_detection.csv", index=False)
             table = pd.DataFrame(
                 {
-                    "Strategy": [label(s) for s in lies.strategy],
-                    "Liar": [plots.ENV_SHORT[e] for e in lies.env],
-                    "Lies": lies.lies,
-                    **{f"{k} (%)": [_fmt_pct(x) for x in lies[k]] for k in CATCH_BUCKETS},
-                    "Mean rows to catch": [f"{x:.2f}" for x in lies.mean_delay_if_caught],
+                    "Strategy": [label(s) for s in caught.strategy],
+                    "Liar": [plots.ENV_SHORT[e] for e in caught.env],
+                    "Lies": caught.lies,
+                    **{f"{k} (%)": [_fmt_pct(x) for x in caught[k]] for k in CATCH_BUCKETS},
+                    "Mean rows to catch": [f"{x:.2f}" for x in caught.mean_delay_if_caught],
                 }
             )
             rep.lines(
@@ -870,6 +910,20 @@ def write_sections(
             "Share of lies by colour change and by tile, pooled over S2–S5's games. The random "
             "liar picks uniformly among each row's 10 lies, so its column shows what rows allow.",
         )
+        adv = adversarial_rows(records, matrix, searching)
+        if not adv.empty:
+            tied = 100 * adv.tied.mean()
+            rep.lines(
+                "",
+                f"In {tied:.1f}% of adversarial rows several lies tie for the most candidates "
+                "left; ties go to the first lie in order (tile 1 first). The last column leaves "
+                "those rows out, so it shows the adversary's real preferences.",
+            )
+            untied = adv.loc[~adv.tied]
+            col = "Adversarial, untied rows"
+            for table, key, src in ((changes, "True → shown", "change"), (tiles, "Tile", "tile")):
+                share = untied[src].value_counts(normalize=True)
+                table[col] = [f"{100 * share.get(k, 0.0):.1f}%" for k in table[key]]
         rep.table("liar_colour_changes", changes)
         rep.table("liar_tiles", tiles)
 

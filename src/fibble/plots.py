@@ -92,7 +92,7 @@ def _save(fig: Figure, path: Path) -> Path:
     """Save ``path`` (PNG) and the same figure as a PDF next to it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
-    fig.savefig(path.with_suffix(".pdf"))
+    fig.savefig(path.with_suffix(".pdf"), metadata={"CreationDate": None})  # reproducible bytes
     return path
 
 
@@ -295,14 +295,16 @@ def b_trajectory(
                 colour, marker = style(s)
                 ax.plot(t.turn, t.geo_mean, marker=marker, color=colour, label=label(s))
             ax.set_yscale("log")
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
             ax.set_title(ENV_SHORT[env], loc="left")
             ax.set_xticks(range(1, MAX_GUESSES[env] + 1))
             ax.minorticks_off()
+            ax.set_xlabel("turn")
             ax.grid(axis="x", visible=False)
         axes[0][0].set_ylabel("|B| at the start of the turn\n(geometric mean)")
         handles, labels = axes[0][0].get_legend_handles_labels()
-        fig.legend(handles, labels, loc="outside lower center", ncol=len(labels))
-        fig.supxlabel("turn", color=TEXT_2)
+        fig.legend(handles, labels, loc="outside lower center", ncol=3)
+
         return _save(fig, path)
 
 

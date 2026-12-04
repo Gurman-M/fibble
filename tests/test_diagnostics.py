@@ -159,3 +159,11 @@ def test_true_colour_of_a_lie_differs_from_shown(games):
         for t in r.turns:
             if t.lie_tile is not None:
                 assert decode(t.true_row)[t.lie_tile] != t.lie_colour
+
+
+def test_adversarial_rows_marks_ties(games, full_matrix):
+    adv = D.adversarial_rows(games, full_matrix, ["s2"])
+    lies_told = sum(t.lie_tile is not None for r in games[("s2", "adversarial")] for t in r.turns)
+    assert len(adv) == lies_told
+    assert set(adv.tile) <= {1, 2, 3, 4, 5} and adv.tied.dtype == bool
+    assert D.adversarial_rows(games, full_matrix, ["s5"]).empty

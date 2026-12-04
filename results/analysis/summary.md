@@ -106,10 +106,10 @@ On 12 fixed mid-game Fibble positions (|B| from 22 to 471; `fibble pool-check`).
 
 | Follow-up pool M | Same pick as exact | Mean regret | Max regret | Time per move |
 |---|---|---|---|---|
-| 100 | 75% | 0.0011 | 0.0080 | 2.43 s |
-| 300 | 75% | 0.0011 | 0.0080 | 3.63 s |
-| 1000 | 83% | 0.0005 | 0.0050 | 9.75 s |
-| exact | 100% | 0.0000 | 0.0000 | 88.84 s |
+| 100 | 75% | 0.0012 | 0.0080 | 0.81 s |
+| 300 | 75% | 0.0011 | 0.0080 | 1.64 s |
+| 1000 | 83% | 0.0004 | 0.0050 | 5.73 s |
+| exact | 100% | 0.0000 | 0.0000 | 72.23 s |
 
 ## Information per row
 
@@ -125,9 +125,15 @@ Mutual information I(answer; row | opener) at the start of the game; Fibble uses
 
 Mean bits per row, log2(|B| before / |B| after), over all rows except the winning one.
 
-| Strategy | Random liar |
-|---|---|
-| S1 random | 2.55 |
+| Strategy | Wordle | Random liar | Adversarial liar |
+|---|---|---|---|
+| S1 random | 3.39 | 2.55 | 1.38 |
+| S2 max information | 4.44 | 3.07 | 1.81 |
+| S3 expected size | 4.40 | 3.07 | 1.80 |
+| S4 beam expectimax | 4.49 | 3.08 | 1.79 |
+| S5 minimax | 4.34 | 3.04 | 1.84 |
+
+**In one sentence:** a Fibble row (random liar) is worth 3.08 bits to S4 vs 4.49 in Wordle (69%); the best opener gives 3.70 bits (SOARE) in Fibble vs 5.89 (SOARE) in Wordle.
 
 ## Adversarial losses
 
@@ -135,10 +141,12 @@ S1 (random baseline) loses 1056 games; they are not listed.
 
 | Strategy | Lost | \|B\| at the end: median (range) | Lost answers |
 |---|---|---|---|
-| S2 max information | 57 | – | BOOBY, COWER, CRIMP, CURVY, DILLY, DIMLY, FLACK, FOYER, FRIED, GAYLY, GLOSS, GLOVE, GOOFY, HARSH, HASTE, HOVER, HUSKY, HUSSY, JOKER, LEMUR, LOWLY, MAIZE, MERGE, MILKY, MOVER, MOWER, NINNY, OCTET, OFFER, PADDY, PAYER, PRIVY, RAZOR, RIVER, RODEO, ROGER, ROVER, ROWER, SHUSH, SHYLY, SIXTY, SLOSH, SLOTH, SNEER, SPOOL, TACKY, TASTE, TOOTH, TOWEL, VERGE, VOTER, WAIVE, WASTE, WATCH, WILLY, WINCH, YOUTH |
-| S3 expected size | 58 | – | ATTIC, CRAZE, ENJOY, GAUNT, GIDDY, GRADE, GREEN, JAUNT, JELLY, JOKER, KNOCK, LEGGY, LOOPY, LOWLY, LUMPY, MAMMA, MELEE, MOWER, MUSKY, NERDY, PATCH, PAYEE, PIXIE, PIZZA, POKER, PREEN, PUFFY, PULPY, QUIRK, RENEW, RIGID, ROTOR, SEVER, SISSY, SOGGY, STEEP, SWOON, TAFFY, TAUNT, THEIR, THESE, TIGER, TIMER, TIMID, TWINE, UNIFY, VALVE, VAUNT, VERGE, VIRUS, VOTER, WATCH, WHARF, WHIRL, WHOSE, WIDTH, WOOER, WOVEN |
-| S4 beam expectimax | 59 | – | BITTY, CAVIL, CLICK, DRIER, DRIVE, DUMMY, EDIFY, ESTER, EVOKE, FLAKE, FLUFF, FREED, GAUNT, GIPSY, GOLEM, HATCH, HAUNT, HOVER, HURRY, HUSKY, JOLLY, KAYAK, KITTY, LARVA, LEASE, LOOPY, LOWLY, MANGA, MATCH, MURKY, MUSKY, OFFER, PIXIE, POKER, POLYP, PRIZE, RARER, REFER, ROGER, ROVER, RUDDY, SKIER, TAUNT, TAWNY, TOOTH, TRUNK, TUBER, TWEED, TYING, ULCER, URINE, USURP, VIGIL, WAFER, WATCH, WAVER, WISPY, WOOLY, WORSE |
-| S5 minimax | 24 | – | FOUND, FRISK, GAWKY, GOODY, HATCH, HOLLY, LOBBY, LOWLY, MOUSE, MOVER, PATTY, POUND, PULPY, TAPER, TATTY, TAUNT, VALVE, VAUNT, WATER, WOODY, WOOLY, WOOZY, WOUND, YOUNG |
+| S2 max information | 57 | 1 (1–1) | BOOBY, COWER, CRIMP, CURVY, DILLY, DIMLY, FLACK, FOYER, FRIED, GAYLY, GLOSS, GLOVE, GOOFY, HARSH, HASTE, HOVER, HUSKY, HUSSY, JOKER, LEMUR, LOWLY, MAIZE, MERGE, MILKY, MOVER, MOWER, NINNY, OCTET, OFFER, PADDY, PAYER, PRIVY, RAZOR, RIVER, RODEO, ROGER, ROVER, ROWER, SHUSH, SHYLY, SIXTY, SLOSH, SLOTH, SNEER, SPOOL, TACKY, TASTE, TOOTH, TOWEL, VERGE, VOTER, WAIVE, WASTE, WATCH, WILLY, WINCH, YOUTH |
+| S3 expected size | 58 | 1 (1–2) | ATTIC, CRAZE, ENJOY, GAUNT, GIDDY, GRADE, GREEN, JAUNT, JELLY, JOKER, KNOCK, LEGGY, LOOPY, LOWLY, LUMPY, MAMMA, MELEE, MOWER, MUSKY, NERDY, PATCH, PAYEE, PIXIE, PIZZA, POKER, PREEN, PUFFY, PULPY, QUIRK, RENEW, RIGID, ROTOR, SEVER, SISSY, SOGGY, STEEP, SWOON, TAFFY, TAUNT, THEIR, THESE, TIGER, TIMER, TIMID, TWINE, UNIFY, VALVE, VAUNT, VERGE, VIRUS, VOTER, WATCH, WHARF, WHIRL, WHOSE, WIDTH, WOOER, WOVEN |
+| S4 beam expectimax | 59 | 1 (1–2) | BITTY, CAVIL, CLICK, DRIER, DRIVE, DUMMY, EDIFY, ESTER, EVOKE, FLAKE, FLUFF, FREED, GAUNT, GIPSY, GOLEM, HATCH, HAUNT, HOVER, HURRY, HUSKY, JOLLY, KAYAK, KITTY, LARVA, LEASE, LOOPY, LOWLY, MANGA, MATCH, MURKY, MUSKY, OFFER, PIXIE, POKER, POLYP, PRIZE, RARER, REFER, ROGER, ROVER, RUDDY, SKIER, TAUNT, TAWNY, TOOTH, TRUNK, TUBER, TWEED, TYING, ULCER, URINE, USURP, VIGIL, WAFER, WATCH, WAVER, WISPY, WOOLY, WORSE |
+| S5 minimax | 24 | 1 (1–1) | FOUND, FRISK, GAWKY, GOODY, HATCH, HOLLY, LOBBY, LOWLY, MOUSE, MOVER, PATTY, POUND, PULPY, TAPER, TATTY, TAUNT, VALVE, VAUNT, WATER, WOODY, WOOLY, WOOZY, WOUND, YOUNG |
+
+In 193 of 198 losses by S2–S5, |B| = 1 after the last guess: the agent knew the answer but had no guess left.
 
 Answers lost by both strategies (diagonal: each strategy's total).
 
@@ -198,7 +206,13 @@ Paired win-rate difference against the adversarial liar (S5 minus each).
 
 ## S5 pruning
 
-Not measured yet: run `fibble s5-pruning` (writes results/s5_pruning.csv).
+Guesses S5 scores exactly per move (of 12,972), over every move with |B| ≥ 2 in its full runs. Bound 2 is the dropped pigeonhole bound; see `strategies/minimax.py`.
+
+| Env | Searched moves | Scored per move: mean | median | max | Mean % of all guesses | Moves where bound 2 is larger for some guess | Guesses where bound 2 is larger |
+|---|---|---|---|---|---|---|---|
+| wordle | 6246 | 748 | 256 | 9728 | 5.8% | n/a (exact in Wordle) | – |
+| random | 44087 | 6220 | 5376 | 12800 | 47.9% | 0 | 0.0000% |
+| adversarial | 14342 | 6936 | 6912 | 12800 | 53.5% | 0 | 0.0000% |
 
 ## Lie detection
 
@@ -206,7 +220,16 @@ When each lie is caught: the first row after which every remaining candidate agr
 
 | Strategy | Liar | Lies | same row (%) | 1 row later (%) | 2 rows later (%) | 3+ rows later (%) | only by the win (%) | never (lost) (%) | Mean rows to catch |
 |---|---|---|---|---|---|---|---|---|---|
+| S1 random | Adversarial liar | 16179 | 11.2 | 9.6 | 9.1 | 27.4 | 25.0 | 17.7 | 2.59 |
 | S1 random | Random liar | 47144 | 34.7 | 28.5 | 17.6 | 9.9 | 9.3 | 0.0 | 1.06 |
+| S2 max information | Adversarial liar | 13740 | 17.8 | 15.8 | 15.6 | 36.7 | 14.1 | 0.0 | 2.23 |
+| S2 max information | Random liar | 40967 | 31.7 | 36.4 | 18.9 | 6.2 | 6.7 | 0.0 | 1.00 |
+| S3 expected size | Adversarial liar | 13421 | 15.3 | 11.9 | 12.8 | 29.6 | 30.4 | 0.1 | 2.21 |
+| S3 expected size | Random liar | 40656 | 31.6 | 35.3 | 18.1 | 5.9 | 9.1 | 0.0 | 0.99 |
+| S4 beam expectimax | Adversarial liar | 13603 | 16.1 | 14.5 | 13.7 | 33.8 | 21.9 | 0.0 | 2.27 |
+| S4 beam expectimax | Random liar | 40249 | 30.3 | 34.2 | 19.0 | 6.7 | 9.8 | 0.0 | 1.03 |
+| S5 minimax | Adversarial liar | 13404 | 17.5 | 15.9 | 15.0 | 33.0 | 18.6 | 0.0 | 2.11 |
+| S5 minimax | Random liar | 41225 | 33.6 | 35.5 | 18.2 | 5.7 | 7.0 | 0.0 | 0.97 |
 
 ## S4 calibration
 
@@ -218,7 +241,28 @@ S4's own prediction E(opener) assumes a random liar and no guess limit. It is cl
 | random | SLATE | random liar | 4.548 | 4.477 [4.458, 4.498] | -0.071 | 4.477 |
 | adversarial | SLATE | random liar | 4.548 | 6.876 [6.838, 6.914] | +2.328 | 6.820 |
 
-**Trace coverage.** Sections built from traces use: s1_random. Missing: s1_wordle, s1_adversarial, s2_wordle, s2_random, s2_adversarial, s3_wordle, s3_random, s3_adversarial, s4-p100_wordle, s4-p100_random, s4-p100_adversarial, s5_wordle, s5_random, s5_adversarial (rerun with `--traces` into results/traces/).
+## What the liars do
+
+Share of lies by colour change and by tile, pooled over S2–S5's games. The random liar picks uniformly among each row's 10 lies, so its column shows what rows allow.
+
+In 24.9% of adversarial rows several lies tie for the most candidates left; ties go to the first lie in order (tile 1 first). The last column leaves those rows out, so it shows the adversary's real preferences.
+
+| True → shown | Random liar | Adversarial liar | Adversarial, untied rows |
+|---|---|---|---|
+| grey → yellow | 28.3% | 13.0% | 5.5% |
+| grey → green | 27.8% | 4.1% | 3.1% |
+| yellow → grey | 11.5% | 41.0% | 45.5% |
+| yellow → green | 11.4% | 5.7% | 6.2% |
+| green → grey | 10.6% | 29.9% | 32.7% |
+| green → yellow | 10.5% | 6.3% | 7.1% |
+
+| Tile | Random liar | Adversarial liar | Adversarial, untied rows |
+|---|---|---|---|
+| 1 | 19.9% | 30.7% | 19.3% |
+| 2 | 20.0% | 20.8% | 21.4% |
+| 3 | 20.1% | 17.4% | 19.9% |
+| 4 | 19.9% | 15.8% | 19.3% |
+| 5 | 20.2% | 15.4% | 20.1% |
 
 ## References
 
